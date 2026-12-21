@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Hisense TV Phone Remote</title>
+<style>
+  :root {
+    --bg: #0b1019;
+    --card: #151f2e;
+    --border: #2a3e5c;
+    --text: #eef2f7;
+    --muted: #9eb3cc;
+    --accent: #5ca4ff;
+    --gold: #ffd166;
+    --green: #248a59;
+    --red: #b23b3b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.4;
+    padding-bottom: 120px;
+  }
+  .wrap {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 14px;
+  }
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 14px;
+  }
+  header h1 {
+    margin: 0;
+    font-size: 20px;
+    color: var(--accent);
+  }
+  .status-pill {
+    font-size: 12px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #1c2c44;
+    border: 1px solid var(--border);
+    color: #cfe1f5;
+    max-width: 55%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .status-pill.playing {
+    background: #133928;
+    border-color: #3db37a;
+    color: #caffdf;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 14px;
+  }
+  .section-label {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--gold);
+    margin: 0 0 8px 0;
+    font-weight: 700;
+  }
+  .row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  input[type="text"] {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid #3a5378;
+    background: #0e1520;
+    color: var(--text);
+    font-size: 15px;
+  }
+  button {
+    border: none;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #fff;
+    background: #2358a3;
+    cursor: pointer;
+  }
+  button:active { opacity: 0.85; }
+  button.green { background: var(--green); }
+  button.red { background: var(--red); }
+  button.secondary { background: #263852; border: 1px solid #3f587a; }
+  .check-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .msg {
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--muted);
+    word-break: break-word;
+  }
+  .msg.ok { color: #6ef0ae; }
+  .msg.err { color: #ff8e8e; }
+  .results {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .res-item {
+    display: flex;
+    gap: 10px;
+    padding: 8px;
+    background: #0f1724;
+    border: 1px solid #283a54;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .res-item img {
+    width: 112px;
+    height: 63px;
+    object-fit: cover;
+    border-radius: 6px;
+    flex-shrink: 0;
+    background: #000;
+  }
+  .res-meta {
+    flex: 1;
+    min-width: 0;
+  }
+  .res-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #fff;
+    margin-bottom: 3px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .res-sub {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .badge-live {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: #b22222;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    margin-right: 4px;
+  }
+  .quality-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin: 10px 0;
+  }
+  .q-chip {
+    background: #101926;
+    border: 2px solid #2f4668;
+    border-radius: 8px;
+    padding: 9px 10px;
+    text-align: left;
+    color: var(--text);
+  }
+  .q-chip.selected {
+    border-color: var(--gold);
+    background: #1f3b64;
+  }
+  .q-chip strong { display: block; font-size: 15px; }
+  .q-chip span { display: block; font-size: 12px; color: var(--muted); }
+  .launch-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .launch-stack button {
+    width: 100%;
+    padding: 12px;
+    font-size: 15px;
+  }
+  .note {
+    font-size: 12px;
+    color: var(--muted);
+    text-align: center;
+    margin-top: 8px;
+  }
+  .remote-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(13, 19, 30, 0.96);
+    border-top: 1px solid var(--border);
+    padding: 10px 12px;
+  }
+  .remote-inner {
+    max-width: 640px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1.4fr 1fr 1fr 1fr;
+    gap: 8px;
+  }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>TV Phone Remote</h1>
+    <div id="tv-status-pill" class="status-pill">TV: Idle</div>
+  </header>
+
+  <div class="card">
+    <div class="section-label">Search YouTube</div>
+    <div class="row">
+      <input id="search-input" type="text" placeholder="Search live stream or video...">
+      <button id="btn-search" type="button">Search</button>
+    </div>
+    <label class="check-row">
+      <input id="live-only" type="checkbox" checked>
+      Live streams only
+    </label>
+    <div id="search-msg" class="msg">Select a video below to choose 360p / 480p / 720p / 1080p before sending to your TV.</div>
+    <div id="results-list" class="results"></div>
+  </div>
+
+  <div class="card">
+    <div class="section-label">Direct YouTube URL / Video ID</div>
+    <div class="row">
+      <input id="url-input" type="text" placeholder="https://www.youtube.com/live/...">
+      <button id="btn-load-url" type="button" class="secondary">Load</button>
+    </div>
+  </div>
+
+  <div id="quality-panel" class="card hidden">
+    <div class="section-label">Choose Quality &amp; Send to TV</div>
+    <div id="sel-title" style="font-weight:700;font-size:15px;margin-bottom:4px;">-</div>
+    <div id="sel-meta" class="msg" style="margin-top:0;"></div>
+
+    <div id="quality-grid" class="quality-grid"></div>
+
+    <div class="launch-stack">
+      <button id="btn-play-hub" type="button" class="green">Play in TV Hub (Recommended)</button>
+      <button id="btn-play-dlna" type="button">Push via DLNA (Smart TV)</button>
+      <button id="btn-play-dial" type="button" class="secondary">Launch TV YouTube (DIAL)</button>
+    </div>
+    <div id="send-msg" class="msg"></div>
+  </div>
+
+  <div class="note">
+    Not screen mirroring: once playback starts on the TV, it streams directly from Google so you can close this phone page and your laptop.
+  </div>
+</div>
+
+<div class="remote-bar">
+  <div class="remote-inner">
+    <button type="button" class="green" id="cmd-toggle">Play / Pause</button>
+    <button type="button" class="secondary" id="cmd-back">-15s</button>
+    <button type="button" class="secondary" id="cmd-fwd">+15s</button>
+    <button type="button" class="red" id="cmd-stop">Stop</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  var currentVideo = null;
+  var selectedTier = "480p";
+
+  function $(id) { return document.getElementById(id); }
+
+  function setMsg(id, text, cls) {
+    var el = $(id);
+    el.textContent = text;
+    el.className = "msg" + (cls ? " " + cls : "");
+  }
+
+  function pollStatus() {
+    fetch("/api/tv-command?since=999999")
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        var st = data && data.tv_status ? data.tv_status : null;
+        var pill = $("tv-status-pill");
+        if (!st) return;
+        var label = "TV: " + (st.state || "idle");
+        if (st.quality) label += " [" + st.quality + "]";
+        if (st.title) label += " - " + st.title;
+        pill.textContent = label;
+        pill.className = "status-pill" + (st.state === "playing" ? " playing" : "");
+      })
+      .catch(function () {});
+  }
+
+  function sendCommand(payload) {
+    fetch("/api/tv-command", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    }).catch(function () {});
+  }
+
+  function renderQualityPanel(resolved) {
+    currentVideo = resolved;
+    $("quality-panel").className = "card";
+    $("sel-title").textContent = (resolved.is_live ? "[LIVE] " : "") + (resolved.title || resolved.video_id);
+    $("sel-meta").textContent = "Source: " + (resolved.source || "yt_dlp") + " | Channel: " + (resolved.channel || "n/a");
+
+    var grid = $("quality-grid");
+    grid.innerHTML = "";
+    var order = ["360p", "480p", "720p", "1080p"];
+    var quals = resolved.qualities || {};
+    var availableKeys = order.filter(function (k) { return !!quals[k]; });
+
+    if (availableKeys.indexOf("480p") !== -1) {
+      selectedTier = "480p";
+    } else if (availableKeys.length > 0) {
+      selectedTier = availableKeys[0];
+    } else {
+      selectedTier = resolved.selected_quality || "auto";
+    }
+
+    if (availableKeys.length === 0) {
+      var fallbackChip = document.createElement("button");
+      fallbackChip.type = "button";
+      fallbackChip.className = "q-chip selected";
+      fallbackChip.innerHTML = "<strong>" + (resolved.selected_quality || "Auto") + "</strong><span>Default compatible stream</span>";
+      grid.appendChild(fallbackChip);
+    } else {
+      availableKeys.forEach(function (k) {
+        var info = quals[k];
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "q-chip" + (k === selectedTier ? " selected" : "");
+        var tag = k === "480p" ? " (Balanced)" : (k === "360p" ? " (Saver)" : (k === "1080p" ? " (HD)" : ""));
+        btn.innerHTML =
+          "<strong>" + k + tag + "</strong>" +
+          "<span>~" + info.est_mb_per_hour + " MB/hr | " + info.protocol.toUpperCase() + "</span>";
+        btn.onclick = function () {
+          selectedTier = k;
+          var chips = grid.querySelectorAll(".q-chip");
+          for (var i = 0; i < chips.length; i++) chips[i].className = "q-chip";
+          btn.className = "q-chip selected";
+        };
+        grid.appendChild(btn);
+      });
+    }
+    setMsg("send-msg", "Ready! Pick a quality above and tap Play in TV Hub.", "ok");
+    $("quality-panel").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function loadAndResolve(urlOrId) {
+    setMsg("send-msg", "Resolving H.264/HLS qualities...", "");
+    $("quality-panel").className = "card";
+    $("sel-title").textContent = "Resolving stream...";
+    $("sel-meta").textContent = urlOrId;
+    $("quality-panel").classList.remove("hidden");
+    $("quality-grid").innerHTML = "";
+
+    fetch("/api/resolve?quality=480p&url=" + encodeURIComponent(urlOrId))
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (!data || !data.ok) {
+          setMsg("send-msg", "Resolve failed: " + ((data && data.error) || "Unknown error"), "err");
+          $("sel-title").textContent = "Could not load stream";
+          return;
+        }
+        renderQualityPanel(data);
+      })
+      .catch(function (err) {
+        setMsg("send-msg", "Network error: " + err, "err");
+      });
+  }
+
+  function getSelectedStream() {
+    if (!currentVideo) return null;
+    var q = (currentVideo.qualities && currentVideo.qualities[selectedTier]) || null;
+    return {
+      url: (q && q.url) || currentVideo.selected_url || currentVideo.hls_url || currentVideo.mp4_url,
+      quality: (q && q.label) || currentVideo.selected_quality || selectedTier,
+      est_mb_per_hour: (q && q.est_mb_per_hour) || currentVideo.selected_mb_per_hour || null,
+      title: currentVideo.title || currentVideo.video_id || "YouTube Stream",
+      video_id: currentVideo.video_id
+    };
+  }
+
+  function doSearch() {
+    var q = $("search-input").value.trim();
+    if (!q) {
+      setMsg("search-msg", "Type something to search.", "err");
+      return;
+    }
+    var live = $("live-only").checked ? "1" : "0";
+    setMsg("search-msg", "Searching YouTube...", "");
+    $("results-list").innerHTML = "";
+
+    fetch("/api/search?live=" + live + "&limit=12&q=" + encodeURIComponent(q))
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (!data || !data.ok) {
+          setMsg("search-msg", "Search error: " + ((data && data.error) || "failed"), "err");
+          return;
+        }
+        var items = data.results || [];
+        if (items.length === 0) {
+          setMsg("search-msg", "No videos found. Try unchecking 'Live streams only'.", "");
+          return;
+        }
+        setMsg("search-msg", "Found " + items.length + " result(s). Tap one to pick quality.", "ok");
+        items.forEach(function (item) {
+          var div = document.createElement("div");
+          div.className = "res-item";
+          var liveBadge = item.is_live ? '<span class="badge-live">LIVE</span>' : "";
+          var sub = (item.channel || "YouTube") + (item.duration_text && !item.is_live ? " • " + item.duration_text : "");
+          div.innerHTML =
+            '<img src="' + (item.thumbnail || "") + '" alt="">' +
+            '<div class="res-meta">' +
+              '<div class="res-title">' + liveBadge + item.title + '</div>' +
+              '<div class="res-sub">' + sub + '</div>' +
+            '</div>';
+          div.onclick = function () {
+            loadAndResolve(item.url || item.video_id);
+          };
+          $("results-list").appendChild(div);
+        });
+      })
+      .catch(function (err) {
+        setMsg("search-msg", "Network error: " + err, "err");
+      });
+  }
+
+  $("btn-search").onclick = doSearch;
+  $("search-input").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") doSearch();
+  });
+  $("btn-load-url").onclick = function () {
+    var val = $("url-input").value.trim();
+    if (val) loadAndResolve(val);
+  };
+
+  $("btn-play-hub").onclick = function () {
+    var sel = getSelectedStream();
+    if (!sel || !sel.url) return;
+    setMsg("send-msg", "Sending " + sel.quality + " stream to TV Hub...", "");
+    fetch("/api/tv-play", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(sel)
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d && d.ok) {
+          setMsg("send-msg", "Sent to TV Hub (" + sel.quality + ")! Once playing, you can close this phone & laptop.", "ok");
+        } else {
+          setMsg("send-msg", "Error: " + ((d && d.error) || "failed"), "err");
+        }
+      })
+      .catch(function (err) { setMsg("send-msg", "Network error: " + err, "err"); });
+  };
+
+  $("btn-play-dlna").onclick = function () {
+    var sel = getSelectedStream();
+    if (!sel || !sel.url) return;
+    setMsg("send-msg", "Pushing " + sel.quality + " stream via DLNA...", "");
+    fetch("/api/push-dlna", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(sel)
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d && d.ok) {
+          setMsg("send-msg", "DLNA Play sent (" + sel.quality + ")! TV should start playing directly.", "ok");
+        } else {
+          setMsg("send-msg", "DLNA failed: " + ((d && d.error) || "error"), "err");
+        }
+      })
+      .catch(function (err) { setMsg("send-msg", "Network error: " + err, "err"); });
+  };
+
+  $("btn-play-dial").onclick = function () {
+    var sel = getSelectedStream();
+    if (!sel) return;
+    setMsg("send-msg", "Launching TV's built-in YouTube app via DIAL...", "");
+    fetch("/api/push-dial", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: sel.video_id || sel.url })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d && d.ok) {
+          setMsg("send-msg", "DIAL launch sent (state=" + (d.dial_state || "ok") + ").", "ok");
+        } else {
+          setMsg("send-msg", "DIAL failed: " + ((d && d.error) || "error"), "err");
+        }
+      })
+      .catch(function (err) { setMsg("send-msg", "Network error: " + err, "err"); });
+  };
+
+  $("cmd-toggle").onclick = function () { sendCommand({ action: "toggle" }); };
+  $("cmd-back").onclick = function () { sendCommand({ action: "seek", delta: -15 }); };
+  $("cmd-fwd").onclick = function () { sendCommand({ action: "seek", delta: 15 }); };
+  $("cmd-stop").onclick = function () { sendCommand({ action: "stop" }); };
+
+  pollStatus();
+  setInterval(pollStatus, 4000);
+})();
+</script>
+</body>
+</html>

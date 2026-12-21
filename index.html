@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hisense TV Hub</title>
+<link rel="stylesheet" type="text/css" href="style.css">
+</head>
+<body>
+<div class="app-shell">
+  <div class="header-bar">
+    <table class="header-table">
+      <tr>
+        <td class="header-left">
+          <h1 class="brand-title">Hisense TV Hub</h1>
+          <div class="brand-sub">D-pad ES5 Media Launcher &amp; Native HLS/MP4 Player</div>
+        </td>
+        <td class="header-right">
+          <span id="global-status" class="status-badge">Ready</span>
+          <span id="tv-clock" class="clock-box">--:--</span>
+        </td>
+      </tr>
+    </table>
+  </div>
+
+  <div class="nav-bar" id="nav-bar">
+    <button type="button" class="nav-tab active focusable" data-tab="tab-home">Home</button>
+    <button type="button" class="nav-tab focusable" data-tab="tab-streams">My Streams</button>
+    <button type="button" class="nav-tab focusable" data-tab="tab-youtube">YouTube Live</button>
+    <button type="button" class="nav-tab focusable" data-tab="tab-install">TV Install</button>
+  </div>
+
+  <!-- TAB: HOME -->
+  <div id="tab-home" class="tab-panel active">
+    <div class="section-title">Quick Play &amp; Hardware Tests</div>
+    <div class="helper-text">Use Up/Down/Left/Right on your remote and press OK to launch full-screen native playback.</div>
+    <div id="home-test-grid" class="card-grid"></div>
+
+    <div class="section-title">Featured Starter Streams (HLS)</div>
+    <div class="helper-text">Public test &amp; starter channels. Add your own live .m3u8 or .mp4 streams in the My Streams tab.</div>
+    <div id="home-featured-grid" class="card-grid"></div>
+  </div>
+
+  <!-- TAB: MY STREAMS -->
+  <div id="tab-streams" class="tab-panel">
+    <div class="section-title">Add Custom Stream (.m3u8 or .mp4)</div>
+    <div class="panel-box">
+      <table class="form-table">
+        <tr>
+          <td class="form-label">Stream Name</td>
+          <td><input id="custom-name" type="text" class="tv-input focusable" placeholder="e.g. Tonight Live Stream"></td>
+        </tr>
+        <tr>
+          <td class="form-label">Stream URL</td>
+          <td><input id="custom-url" type="text" class="tv-input focusable" placeholder="https://example.com/live/stream.m3u8"></td>
+        </tr>
+      </table>
+      <div>
+        <button type="button" id="btn-add-stream" class="btn btn-success focusable">Save Stream</button>
+        <button type="button" id="btn-play-custom-now" class="btn focusable">Play URL Now</button>
+      </div>
+      <div id="custom-stream-status" class="status-box">Streams are saved in TV localStorage across restarts.</div>
+    </div>
+
+    <div class="section-title">Saved Streams</div>
+    <div id="custom-streams-grid" class="card-grid"></div>
+  </div>
+
+  <!-- TAB: YOUTUBE LIVE -->
+  <div id="tab-youtube" class="tab-panel">
+    <div class="section-title">Search YouTube &amp; Data-Saver Quality Lock</div>
+    <div class="panel-box">
+      <div id="phone-remote-hint" class="remote-hint">
+        Phone Remote (no typing on TV!): open <strong id="phone-remote-url">http://10.55.83.215:8767/remote</strong> on your phone browser to search &amp; send videos.
+      </div>
+      <div class="quality-row" id="yt-quality-bar">
+        <span class="quality-label">Quality Lock:</span>
+        <button type="button" class="quality-btn focusable" data-quality="360p">360p</button>
+        <button type="button" class="quality-btn selected focusable" data-quality="480p">480p</button>
+        <button type="button" class="quality-btn focusable" data-quality="720p">720p</button>
+        <button type="button" class="quality-btn focusable" data-quality="1080p">1080p HD</button>
+        <button type="button" class="quality-btn focusable" data-quality="auto">Auto</button>
+      </div>
+      <table class="form-table">
+        <tr>
+          <td class="form-label">Relay Server URL</td>
+          <td><input id="yt-relay-url" type="text" class="tv-input focusable" placeholder="http://10.55.83.215:8767"></td>
+        </tr>
+        <tr>
+          <td class="form-label">Search YouTube</td>
+          <td><input id="yt-search-input" type="text" class="tv-input focusable" placeholder="Type keywords to search YouTube..."></td>
+        </tr>
+      </table>
+      <div>
+        <button type="button" id="btn-yt-search-live" class="btn btn-danger focusable">Search Live Only</button>
+        <button type="button" id="btn-yt-search-all" class="btn focusable">Search YouTube</button>
+        <button type="button" id="btn-yt-save-relay" class="btn focusable">Save Relay URL</button>
+        <button type="button" id="btn-yt-ping" class="btn focusable">Test Relay Ping</button>
+      </div>
+      <div id="yt-status" class="status-box">Pick a quality lock (default 480p saves data bundles), then search or use your Phone Remote.</div>
+    </div>
+
+    <div class="section-title">YouTube Search Results</div>
+    <div id="yt-search-results" class="card-grid"></div>
+
+    <div class="section-title">YouTube URL / Video ID (Optional)</div>
+    <div class="panel-box">
+      <table class="form-table">
+        <tr>
+          <td class="form-label">YouTube URL / ID</td>
+          <td><input id="yt-url-input" type="text" class="tv-input focusable" placeholder="https://www.youtube.com/live/..."></td>
+        </tr>
+      </table>
+      <div>
+        <button type="button" id="btn-yt-resolve" class="btn btn-success focusable">Resolve &amp; Play on TV</button>
+      </div>
+    </div>
+
+    <div class="section-title">Direct HLS (.m3u8) / MP4 Paste Box</div>
+    <div class="panel-box">
+      <table class="form-table">
+        <tr>
+          <td class="form-label">Direct Stream URL</td>
+          <td><input id="direct-hls-input" type="text" class="tv-input focusable" placeholder="https://manifest.googlevideo.com/...m3u8"></td>
+        </tr>
+      </table>
+      <div>
+        <button type="button" id="btn-play-direct" class="btn btn-success focusable">Play Direct Stream</button>
+      </div>
+      <div id="direct-status" class="status-box">Plays any direct .m3u8 or .mp4 stream immediately without needing a relay.</div>
+    </div>
+  </div>
+
+  <!-- TAB: TV INSTALL -->
+  <div id="tab-install" class="tab-panel">
+    <div class="section-title">Pin to Hisense TV Home Screen</div>
+    <div class="panel-box">
+      <div class="helper-text">
+        Uses your TV's built-in <code>Hisense_installApp</code> API. Only runs when you press the Install or Uninstall button below.
+      </div>
+      <table class="form-table">
+        <tr>
+          <td class="form-label">App ID</td>
+          <td><input id="install-app-id" type="text" class="tv-input focusable" value="hisense_tv_hub_custom"></td>
+        </tr>
+        <tr>
+          <td class="form-label">App Name</td>
+          <td><input id="install-app-name" type="text" class="tv-input focusable" value="TV Hub"></td>
+        </tr>
+        <tr>
+          <td class="form-label">App URL</td>
+          <td><input id="install-app-url" type="text" class="tv-input focusable"></td>
+        </tr>
+      </table>
+      <div>
+        <button type="button" id="btn-install-app" class="btn btn-success focusable">Install to TV Home Screen</button>
+        <button type="button" id="btn-uninstall-app" class="btn btn-danger focusable">Uninstall from TV</button>
+        <button type="button" id="btn-refresh-apps" class="btn focusable">Refresh Installed Apps</button>
+        <button type="button" id="btn-test-github-https" class="btn focusable">Test HTTPS (GitHub Pages)</button>
+      </div>
+      <div id="install-status" class="status-box">Ready to inspect Hisense App Manager APIs.</div>
+    </div>
+
+    <div class="panel-box">
+      <table class="info-table">
+        <tr>
+          <th>Hisense App Manager API</th>
+          <td id="api-availability-cell">Checking...</td>
+        </tr>
+        <tr>
+          <th>Default Icon URLs</th>
+          <td id="install-icons-cell">-</td>
+        </tr>
+        <tr>
+          <th>HTTPS Readiness Test</th>
+          <td id="https-test-cell">Press "Test HTTPS (GitHub Pages)" to verify.</td>
+        </tr>
+      </table>
+    </div>
+
+    <div class="section-title">Installed TV Apps (Hisense_getInstalledApps)</div>
+    <div id="installed-apps-box" class="pre-box">Not loaded yet.</div>
+  </div>
+
+  <div class="footer-bar">
+    <span class="key-pill">Arrows</span> Move
+    <span class="key-pill">OK</span> Select / Play
+    <span class="key-pill">Back</span> Exit Player
+    <span class="key-pill">Play/Pause</span> Toggle Video
+    <span style="margin-left: 14px;" id="last-key-readout">Last key: none</span>
+  </div>
+</div>
+
+<!-- FULL-SCREEN VIDEO PLAYER OVERLAY -->
+<div id="player-overlay" class="player-overlay">
+  <video id="tv-video" controls="controls" autoplay="autoplay"></video>
+  <div id="player-hud" class="player-hud">
+    <table class="hud-table">
+      <tr>
+        <td style="width: 65%;">
+          <div id="hud-title" class="hud-title">Stream Title</div>
+          <div id="hud-meta" class="hud-meta">Initializing...</div>
+          <div id="hud-error" class="hud-error"></div>
+        </td>
+        <td class="hud-legend">
+          OK: Play/Pause | Left/Right: Seek | Back: Exit
+        </td>
+      </tr>
+    </table>
+  </div>
+</div>
+
+<script type="text/javascript" src="app.js"></script>
+</body>
+</html>
