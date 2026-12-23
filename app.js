@@ -52,7 +52,18 @@
     }
   ];
 
-  var activeTabId = "tab-home";
+  var FEED_LABELS = {
+    home: "For You (Recommended)",
+    subscriptions: "Subscriptions",
+    watch_later: "Watch Later",
+    history: "Watch History",
+    liked: "Liked Videos",
+    trending: "Trending on YouTube",
+    live_now: "Live Now"
+  };
+
+  var activeTabId = "tab-youtube";
+  var activeFeedType = "trending";
   var focusedEl = null;
   var playerActive = false;
   var hudTimer = null;
@@ -93,6 +104,20 @@
       el.className = base;
     }
     setText(id, text);
+  }
+
+  function setAuthBadge(signedIn, label) {
+    var el = byId("yt-auth-badge");
+    if (!el) {
+      return;
+    }
+    if (signedIn) {
+      el.className = "auth-pill auth-pill-signed";
+      setText("yt-auth-badge", "Signed In (" + (label || "local") + ")");
+    } else {
+      el.className = "auth-pill";
+      setText("yt-auth-badge", "Guest Mode");
+    }
   }
 
   function hasClass(el, cls) {
@@ -194,20 +219,19 @@
     }
     var host = (window.location && window.location.hostname) ? window.location.hostname : "";
     var proto = (window.location && window.location.protocol) ? window.location.protocol : "";
-    if (proto === "http:" && host && host.indexOf("github.io") === -1) {
+    if (proto === "http:" && host && host.indexOf("github.io") === -1 && host.indexOf("pages.dev") === -1) {
       return window.location.protocol + "//" + window.location.host;
     }
     return DEFAULT_FALLBACK_RELAY;
   }
 
-  function getBaseAppDir() {
-    var href = window.location.href || "";
-    var clean = href.split("#")[0].split("?")[0];
-    var idx = clean.lastIndexOf("/");
-    if (idx !== -1) {
-      return clean.slice(0, idx + 1);
+  function getCurrentRelayUrl() {
+    var relayInput = byId("yt-relay-url");
+    var val = relayInput ? trimStr(relayInput.value) : "";
+    if (!val) {
+      val = getDefaultRelayUrl();
     }
-    return clean + "/";
+    return val.replace(/\/+$/, "");
   }
 
   function getQueryParam(searchOrHash, name) {
@@ -244,23 +268,21 @@
       req.open("GET", url, true);
       req.onreadystatechange = function () {
         if (req.readyState === 4) {
+          var parsed = null;
+          try {
+            parsed = JSON.parse(req.responseText);
+          } catch (eParse) {
+            parsed = null;
+          }
           if (req.status >= 200 && req.status < 300) {
-            try {
-              finish(true, JSON.parse(req.responseText), null);
-            } catch (eParse) {
+            if (parsed !== null) {
+              finish(true, parsed, null);
+            } else {
               finish(false, null, "Invalid JSON response");
             }
           } else {
-            var bodyErr = "HTTP " + req.status;
-            try {
-              var parsedErr = JSON.parse(req.responseText);
-              if (parsedErr && parsedErr.error) {
-                bodyErr = parsedErr.error;
-              }
-            } catch (e2) {
-              // ignore
-            }
-            finish(false, null, bodyErr);
+            var bodyErr = (parsed && parsed.error) ? parsed.error : ("HTTP " + req.status);
+            finish(false, parsed, bodyErr);
           }
         }
       };
@@ -277,6 +299,79 @@
     }
   }
 
+  function xhrPostJson(url, payload, timeoutMs, callback) {
+    var req = new XMLHttpRequest();
+    try {
+      req.open("POST", url, true);
+      req.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
+      req.onreadystatechange = function () {
+        if (req.readyState === 4 && callback) {
+          callback(req.status >= 200 && req.status < 300, req.status);
+        }
+      };
+      req.onerror = function () {
+        if (callback) {
+          callback(false, 0);
+        }
+      };
+      req.timeout = timeoutMs || 4000;
+      req.send(JSON.stringify(payload));
+    } catch (e) {
+      if (callback) {
+        callback(false, 0);
+      }
+    }
+  }
+
+  function updateQualityButtons() {
+    var bar = byId("yt-quality-bar");
+    if (!bar) {
+      return;
+    }
+    var btns = bar.getElementsByClassName("quality-btn");
+    var i;
+    for (i = 0; i < btns.length; i = i + 1) {
+      if (btns[i].getAttribute("data-quality") === selectedQuality) {
+        addClass(btns[i], "selected");
+      } else {
+        removeClass(btns[i], "selected");
+      }
+    }
+  }
+
+  function updateFeedButtons() {
+    var bar = byId("yt-feed-bar");
+    if (!bar) {
+      return;
+    }
+    var btns = bar.getElementsByClassName("feed-btn");
+    var i;
+    for (i = 0; i < btns.length; i = i + 1) {
+      if (btns[i].getAttribute("data-feed") === activeFeedType) {
+        addClass(btns[i], "selected");
+      } else {
+        removeClass(btns[i], "selected");
+      }
+    }
+  }
+
+  function updateRemoteHint() {
+    var relay = getCurrentRelayUrl();
+    setText("phone-remote-url", relay + "/remote");
+  }
+
+  function reportTvStatus(state, title, quality) {
+    var relay = getCurrentRelayUrl();
+    if (!relay) {
+      return;
+    }
+    xhrPostJson(relay + "/api/tv-status", {
+      state: state,
+      title: title || "",
+      quality: quality || ""
+    }, 3000, null);
+  }
+
   /* Rendering Cards */
   function createStreamCard(item, index, onPlay, onDelete) {
     var card = document.createElement("div");
@@ -285,6 +380,14 @@
       card.className += " card-last";
     }
     card.setAttribute("tabindex", "0");
+
+    if (item.thumbnail) {
+      var img = document.createElement("img");
+      img.className = "card-thumb";
+      img.src = item.thumbnail;
+      img.alt = "";
+      card.appendChild(img);
+    }
 
     var tag = document.createElement("div");
     tag.className = item.tagClass || "card-tag";
@@ -334,7 +437,7 @@
       testGrid.innerHTML = "";
       for (i = 0; i < TEST_STREAMS.length; i = i + 1) {
         testGrid.appendChild(createStreamCard(TEST_STREAMS[i], i, function (s) {
-          playStream(s.name, s.url);
+          playStream(s.name, s.url, "TEST");
         }, null));
       }
     }
@@ -342,7 +445,7 @@
       featGrid.innerHTML = "";
       for (i = 0; i < FEATURED_STREAMS.length; i = i + 1) {
         featGrid.appendChild(createStreamCard(FEATURED_STREAMS[i], i, function (s) {
-          playStream(s.name, s.url);
+          playStream(s.name, s.url, "MP4");
         }, null));
       }
     }
@@ -372,7 +475,7 @@
         desc: list[i].url || ""
       };
       grid.appendChild(createStreamCard(entry, i, function (s) {
-        playStream(s.name, s.url);
+        playStream(s.name, s.url, s.tag);
       }, function (idx) {
         var cur = loadCustomStreams();
         cur.splice(idx, 1);
@@ -380,6 +483,36 @@
         renderCustomStreams();
         setStatus("custom-stream-status", "Stream removed.", "ok");
       }));
+    }
+  }
+
+  function renderYouTubeVideos(results, emptyMessage) {
+    var grid = byId("yt-video-grid");
+    if (!grid) {
+      return;
+    }
+    grid.innerHTML = "";
+    if (!results || results.length === 0) {
+      var empty = document.createElement("div");
+      empty.className = "helper-text";
+      empty.appendChild(document.createTextNode(emptyMessage || "No videos found."));
+      grid.appendChild(empty);
+      return;
+    }
+    var i;
+    for (i = 0; i < results.length; i = i + 1) {
+      var r = results[i];
+      var item = {
+        name: r.title || r.video_id || "YouTube Video",
+        url: r.url || r.video_id || "",
+        thumbnail: r.thumbnail || "",
+        tag: r.is_live ? "LIVE" : (r.duration_text || "VIDEO"),
+        tagClass: r.is_live ? "card-tag card-tag-live" : "card-tag",
+        desc: (r.channel || "YouTube") + " | OK = play (" + selectedQuality + ")"
+      };
+      grid.appendChild(createStreamCard(item, i, function (s) {
+        resolveYouTubeAndPlay(s.url, s.name);
+      }, null));
     }
   }
 
@@ -437,72 +570,6 @@
       }
     }
     setText("hud-meta", stateLabel + timeText);
-  }
-
-  function xhrPostJson(url, payload, timeoutMs, callback) {
-    var req = new XMLHttpRequest();
-    try {
-      req.open("POST", url, true);
-      req.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
-      req.onreadystatechange = function () {
-        if (req.readyState === 4 && callback) {
-          callback(req.status >= 200 && req.status < 300, req.status);
-        }
-      };
-      req.onerror = function () {
-        if (callback) {
-          callback(false, 0);
-        }
-      };
-      req.timeout = timeoutMs || 4000;
-      req.send(JSON.stringify(payload));
-    } catch (e) {
-      if (callback) {
-        callback(false, 0);
-      }
-    }
-  }
-
-  function updateQualityButtons() {
-    var bar = byId("yt-quality-bar");
-    if (!bar) {
-      return;
-    }
-    var btns = bar.getElementsByClassName("quality-btn");
-    var i;
-    for (i = 0; i < btns.length; i = i + 1) {
-      if (btns[i].getAttribute("data-quality") === selectedQuality) {
-        addClass(btns[i], "selected");
-      } else {
-        removeClass(btns[i], "selected");
-      }
-    }
-  }
-
-  function updateRemoteHint() {
-    var relay = getCurrentRelayUrl();
-    setText("phone-remote-url", relay + "/remote");
-  }
-
-  function getCurrentRelayUrl() {
-    var relayInput = byId("yt-relay-url");
-    var val = relayInput ? trimStr(relayInput.value) : "";
-    if (!val) {
-      val = getDefaultRelayUrl();
-    }
-    return val.replace(/\/+$/, "");
-  }
-
-  function reportTvStatus(state, title, quality) {
-    var relay = getCurrentRelayUrl();
-    if (!relay) {
-      return;
-    }
-    xhrPostJson(relay + "/api/tv-status", {
-      state: state,
-      title: title || "",
-      quality: quality || ""
-    }, 3000, null);
   }
 
   function playStream(title, url, qualityLabel) {
@@ -797,7 +864,17 @@
     }
   }
 
-  /* YouTube Relay Actions */
+  /* YouTube Feed, Search & VOD/Live Resolver */
+  function buildQualityHudLabel(quality, mbPerHour, totalMb) {
+    var label = quality || "";
+    if (totalMb) {
+      label = (label ? label + " " : "") + "~" + totalMb + " MB total";
+    } else if (mbPerHour) {
+      label = (label ? label + " " : "") + "~" + mbPerHour + " MB/hr";
+    }
+    return label;
+  }
+
   function resolveYouTubeAndPlay(overrideUrl, overrideTitle) {
     var relay = getCurrentRelayUrl();
     var ytInput = byId("yt-url-input");
@@ -808,7 +885,7 @@
       return;
     }
     if (!ytUrl) {
-      setStatus("yt-status", "Please enter a YouTube URL or 11-character video ID.", "err");
+      setStatus("yt-status", "Please enter a YouTube URL or select a video card.", "err");
       return;
     }
     safeStorageSet(STORAGE_RELAY_KEY, relay);
@@ -817,7 +894,7 @@
 
     var endpoint = relay + "/api/resolve?quality=" + encodeURIComponent(selectedQuality) +
       "&url=" + encodeURIComponent(ytUrl);
-    xhrGetJson(endpoint, 30000, function (ok, data, errMsg) {
+    xhrGetJson(endpoint, 35000, function (ok, data, errMsg) {
       if (!ok || !data || !data.ok) {
         var reason = (data && data.error) ? data.error : (errMsg || "Unknown error");
         setStatus("yt-status", "Resolve failed: " + reason, "err");
@@ -828,43 +905,36 @@
         setStatus("yt-status", "No playable HLS or MP4 URL returned by relay.", "err");
         return;
       }
-      var qLabel = data.selected_quality || selectedQuality;
-      if (data.selected_mb_per_hour) {
-        qLabel = qLabel + " ~" + data.selected_mb_per_hour + " MB/hr";
-      }
-      var title = data.title || overrideTitle || data.video_id || "YouTube Stream";
+      var qLabel = buildQualityHudLabel(
+        data.selected_quality || selectedQuality,
+        data.selected_mb_per_hour,
+        data.selected_total_mb
+      );
+      var title = data.title || overrideTitle || data.video_id || "YouTube Video";
       setStatus("yt-status", "Playing [" + qLabel + "]: " + title, "ok");
       playStream(title, streamUrl, qLabel);
     });
   }
 
-  function renderSearchResults(results) {
-    var grid = byId("yt-search-results");
-    if (!grid) {
-      return;
-    }
-    grid.innerHTML = "";
-    if (!results || results.length === 0) {
-      var empty = document.createElement("div");
-      empty.className = "helper-text";
-      empty.appendChild(document.createTextNode("No matching videos found. Try 'Search YouTube' instead of 'Live Only'."));
-      grid.appendChild(empty);
-      return;
-    }
-    var i;
-    for (i = 0; i < results.length; i = i + 1) {
-      var r = results[i];
-      var item = {
-        name: r.title || r.video_id || "YouTube Video",
-        url: r.url || r.video_id || "",
-        tag: r.is_live ? "LIVE" : (r.duration_text || "VIDEO"),
-        tagClass: r.is_live ? "card-tag card-tag-live" : "card-tag",
-        desc: (r.channel || "YouTube") + " | OK = play at " + selectedQuality
-      };
-      grid.appendChild(createStreamCard(item, i, function (s) {
-        resolveYouTubeAndPlay(s.url, s.name);
-      }, null));
-    }
+  function loadYouTubeFeed(feedType) {
+    activeFeedType = feedType || "trending";
+    updateFeedButtons();
+    var relay = getCurrentRelayUrl();
+    var label = FEED_LABELS[activeFeedType] || activeFeedType;
+    setText("yt-grid-title", "YouTube Feed: " + label);
+    setStatus("yt-status", "Loading " + label + " from " + relay + "...", "info");
+
+    xhrGetJson(relay + "/api/feed?limit=15&type=" + encodeURIComponent(activeFeedType), 25000, function (ok, data, errMsg) {
+      if (!ok || !data || !data.ok) {
+        var msg = (data && data.error) ? data.error : (errMsg || "Could not load feed.");
+        setStatus("yt-status", msg, "err");
+        renderYouTubeVideos([], msg);
+        return;
+      }
+      var items = data.results || [];
+      renderYouTubeVideos(items, "No videos in this feed yet.");
+      setStatus("yt-status", label + ": loaded " + items.length + " video(s). Move down and press OK to watch at " + selectedQuality + ".", "ok");
+    });
   }
 
   function searchYouTubeOnTV(liveOnly) {
@@ -877,16 +947,36 @@
     }
     safeStorageSet(STORAGE_RELAY_KEY, relay);
     updateRemoteHint();
+    setText("yt-grid-title", "Search Results: " + query + (liveOnly ? " (Live Only)" : ""));
     setStatus("yt-status", "Searching YouTube" + (liveOnly ? " (live only)" : "") + " for '" + query + "'...", "info");
-    var endpoint = relay + "/api/search?limit=9&live=" + (liveOnly ? "1" : "0") + "&q=" + encodeURIComponent(query);
+    var endpoint = relay + "/api/search?limit=15&live=" + (liveOnly ? "1" : "0") + "&q=" + encodeURIComponent(query);
     xhrGetJson(endpoint, 25000, function (ok, data, errMsg) {
       if (!ok || !data || !data.ok) {
         var reason = (data && data.error) ? data.error : (errMsg || "Search failed");
         setStatus("yt-status", "Search failed: " + reason, "err");
         return;
       }
-      renderSearchResults(data.results || []);
-      setStatus("yt-status", "Found " + (data.results ? data.results.length : 0) + " result(s). Move down and press OK to play at " + selectedQuality + ".", "ok");
+      var items = data.results || [];
+      renderYouTubeVideos(items, "No matching videos found.");
+      setStatus("yt-status", "Found " + items.length + " video(s). Move down and press OK to play at " + selectedQuality + ".", "ok");
+    });
+  }
+
+  function checkRelayAuthAndBootFeed() {
+    var relay = getCurrentRelayUrl();
+    xhrGetJson(relay + "/api/ping", 5000, function (ok, data) {
+      if (ok && data && data.ok) {
+        var auth = data.auth || {};
+        var signedIn = !!auth.signed_in;
+        setAuthBadge(signedIn, auth.label || "");
+        activeFeedType = signedIn ? "home" : "trending";
+        updateFeedButtons();
+        loadYouTubeFeed(activeFeedType);
+      } else {
+        setAuthBadge(false, "");
+        setStatus("yt-status", "Relay offline at " + relay + ". Start 'python youtube_to_tv.py --serve' on your PC to load YouTube feeds & play videos.", "err");
+        renderYouTubeVideos([], "Relay server is offline. Use Tests & Samples or My Streams anytime.");
+      }
     });
   }
 
@@ -895,10 +985,7 @@
       return;
     }
     if (cmd.action === "play" && cmd.url) {
-      var qLabel = cmd.quality || "";
-      if (cmd.est_mb_per_hour) {
-        qLabel = (qLabel ? qLabel + " " : "") + "~" + cmd.est_mb_per_hour + " MB/hr";
-      }
+      var qLabel = buildQualityHudLabel(cmd.quality, cmd.est_mb_per_hour, cmd.est_total_mb);
       playStream(cmd.title || "Remote Stream", cmd.url, qLabel);
       return;
     }
@@ -927,14 +1014,12 @@
         pollDelayMs = 2500;
         var serverSeq = typeof data.seq === "number" ? data.seq : 0;
         if (lastCmdSeq < 0) {
-          // First poll initializes cursor so old commands do not auto-play on boot.
           lastCmdSeq = serverSeq;
         } else if (data.command && serverSeq > lastCmdSeq) {
           lastCmdSeq = serverSeq;
           handleRemoteCommand(data.command);
         }
       } else {
-        // Laptop closed or offline: back off quietly without errors.
         pollDelayMs = 6000;
       }
       pollTimer = setTimeout(pollRemoteCommands, pollDelayMs);
@@ -942,8 +1027,7 @@
   }
 
   function pingRelay() {
-    var relayInput = byId("yt-relay-url");
-    var relay = trimStr(relayInput ? relayInput.value : "").replace(/\/+$/, "");
+    var relay = getCurrentRelayUrl();
     if (!relay) {
       setStatus("yt-status", "Relay URL is empty.", "err");
       return;
@@ -952,8 +1036,11 @@
     xhrGetJson(relay + "/api/ping", 6000, function (ok, data, errMsg) {
       if (ok && data && data.ok) {
         safeStorageSet(STORAGE_RELAY_KEY, relay);
-        setStatus("yt-status", "Relay online at " + relay + "!", "ok");
+        var auth = data.auth || {};
+        setAuthBadge(!!auth.signed_in, auth.label || "");
+        setStatus("yt-status", "Relay online at " + relay + " (" + (auth.signed_in ? "Signed In" : "Guest Mode") + ")!", "ok");
       } else {
+        setAuthBadge(false, "");
         setStatus("yt-status", "Relay unreachable: " + (errMsg || "error"), "err");
       }
     });
@@ -1119,6 +1206,58 @@
       })(tabs[i]);
     }
 
+    var qBar = byId("yt-quality-bar");
+    if (qBar) {
+      var qBtns = qBar.getElementsByClassName("quality-btn");
+      for (i = 0; i < qBtns.length; i = i + 1) {
+        (function (qb) {
+          qb.onclick = function () {
+            selectedQuality = qb.getAttribute("data-quality") || "480p";
+            safeStorageSet(STORAGE_QUALITY_KEY, selectedQuality);
+            updateQualityButtons();
+            setStatus("yt-status", "Quality lock set to " + selectedQuality + " (saves data bundles).", "ok");
+          };
+        })(qBtns[i]);
+      }
+    }
+
+    var fBar = byId("yt-feed-bar");
+    if (fBar) {
+      var fBtns = fBar.getElementsByClassName("feed-btn");
+      for (i = 0; i < fBtns.length; i = i + 1) {
+        (function (fb) {
+          fb.onclick = function () {
+            loadYouTubeFeed(fb.getAttribute("data-feed") || "trending");
+          };
+        })(fBtns[i]);
+      }
+    }
+
+    byId("btn-yt-search-all").onclick = function () { searchYouTubeOnTV(false); };
+    byId("btn-yt-search-live").onclick = function () { searchYouTubeOnTV(true); };
+    byId("btn-yt-refresh-feed").onclick = function () { loadYouTubeFeed(activeFeedType); };
+    byId("btn-yt-resolve").onclick = function () { resolveYouTubeAndPlay(null, null); };
+    byId("btn-yt-save-relay").onclick = function () {
+      var relay = trimStr(byId("yt-relay-url").value).replace(/\/+$/, "");
+      if (relay) {
+        safeStorageSet(STORAGE_RELAY_KEY, relay);
+        updateRemoteHint();
+        setStatus("yt-status", "Saved relay URL: " + relay, "ok");
+        checkRelayAuthAndBootFeed();
+      }
+    };
+    byId("btn-yt-ping").onclick = pingRelay;
+
+    byId("btn-play-direct").onclick = function () {
+      var url = trimStr(byId("direct-hls-input").value);
+      if (!url) {
+        setStatus("direct-status", "Paste a direct .m3u8 or .mp4 URL first.", "err");
+        return;
+      }
+      setStatus("direct-status", "Launching direct stream...", "ok");
+      playStream("Direct Stream", url, "DIRECT");
+    };
+
     byId("btn-add-stream").onclick = function () {
       var name = trimStr(byId("custom-name").value);
       var url = trimStr(byId("custom-url").value);
@@ -1142,45 +1281,7 @@
         setStatus("custom-stream-status", "Enter a stream URL first.", "err");
         return;
       }
-      playStream(name, url);
-    };
-
-    var qBar = byId("yt-quality-bar");
-    if (qBar) {
-      var qBtns = qBar.getElementsByClassName("quality-btn");
-      for (i = 0; i < qBtns.length; i = i + 1) {
-        (function (qb) {
-          qb.onclick = function () {
-            selectedQuality = qb.getAttribute("data-quality") || "480p";
-            safeStorageSet(STORAGE_QUALITY_KEY, selectedQuality);
-            updateQualityButtons();
-            setStatus("yt-status", "Quality lock set to " + selectedQuality + " (saves data bundles).", "ok");
-          };
-        })(qBtns[i]);
-      }
-    }
-
-    byId("btn-yt-search-live").onclick = function () { searchYouTubeOnTV(true); };
-    byId("btn-yt-search-all").onclick = function () { searchYouTubeOnTV(false); };
-    byId("btn-yt-resolve").onclick = function () { resolveYouTubeAndPlay(null, null); };
-    byId("btn-yt-save-relay").onclick = function () {
-      var relay = trimStr(byId("yt-relay-url").value).replace(/\/+$/, "");
-      if (relay) {
-        safeStorageSet(STORAGE_RELAY_KEY, relay);
-        updateRemoteHint();
-        setStatus("yt-status", "Saved relay URL: " + relay, "ok");
-      }
-    };
-    byId("btn-yt-ping").onclick = pingRelay;
-
-    byId("btn-play-direct").onclick = function () {
-      var url = trimStr(byId("direct-hls-input").value);
-      if (!url) {
-        setStatus("direct-status", "Paste a direct .m3u8 or .mp4 URL first.", "err");
-        return;
-      }
-      setStatus("direct-status", "Launching direct stream...", "ok");
-      playStream("Direct Stream", url);
+      playStream(name, url, "CUSTOM");
     };
 
     byId("btn-install-app").onclick = installAppToTV;
@@ -1282,7 +1383,7 @@
     var playUrl = getQueryParam(window.location.hash, "play") || getQueryParam(window.location.search, "play");
     var playTitle = getQueryParam(window.location.hash, "title") || getQueryParam(window.location.search, "title") || "Handoff Stream";
     if (playUrl) {
-      playStream(playTitle, playUrl);
+      playStream(playTitle, playUrl, "");
     }
   }
 
@@ -1299,7 +1400,9 @@
       relayInput.value = getDefaultRelayUrl();
     }
     updateQualityButtons();
+    updateFeedButtons();
     updateRemoteHint();
+
     var appUrlInput = byId("install-app-url");
     if (appUrlInput) {
       appUrlInput.value = window.location.href.split("#")[0].split("?")[0];
@@ -1319,6 +1422,7 @@
     }
 
     checkStartupPlayParam();
+    checkRelayAuthAndBootFeed();
     pollRemoteCommands();
   }
 

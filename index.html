@@ -13,9 +13,10 @@
       <tr>
         <td class="header-left">
           <h1 class="brand-title">Hisense TV Hub</h1>
-          <div class="brand-sub">D-pad ES5 Media Launcher &amp; Native HLS/MP4 Player</div>
+          <div class="brand-sub">YouTube Live &amp; VOD App, Signed-In Feeds &amp; Native HLS/MP4 Player</div>
         </td>
         <td class="header-right">
+          <span id="yt-auth-badge" class="auth-pill">Guest Mode</span>
           <span id="global-status" class="status-badge">Ready</span>
           <span id="tv-clock" class="clock-box">--:--</span>
         </td>
@@ -24,20 +25,89 @@
   </div>
 
   <div class="nav-bar" id="nav-bar">
-    <button type="button" class="nav-tab active focusable" data-tab="tab-home">Home</button>
+    <button type="button" class="nav-tab active focusable" data-tab="tab-youtube">YouTube</button>
+    <button type="button" class="nav-tab focusable" data-tab="tab-home">Tests &amp; Samples</button>
     <button type="button" class="nav-tab focusable" data-tab="tab-streams">My Streams</button>
-    <button type="button" class="nav-tab focusable" data-tab="tab-youtube">YouTube Live</button>
     <button type="button" class="nav-tab focusable" data-tab="tab-install">TV Install</button>
   </div>
 
-  <!-- TAB: HOME -->
-  <div id="tab-home" class="tab-panel active">
+  <!-- TAB: YOUTUBE (DEFAULT) -->
+  <div id="tab-youtube" class="tab-panel active">
+    <div class="panel-box compact-box">
+      <div id="phone-remote-hint" class="remote-hint">
+        Phone Remote: open <strong id="phone-remote-url">http://10.55.83.215:8767/remote</strong> on your phone to browse &amp; send videos with zero typing on TV.
+      </div>
+
+      <div class="quality-row" id="yt-quality-bar">
+        <span class="quality-label">Quality Lock:</span>
+        <button type="button" class="quality-btn focusable" data-quality="360p">360p</button>
+        <button type="button" class="quality-btn selected focusable" data-quality="480p">480p</button>
+        <button type="button" class="quality-btn focusable" data-quality="720p">720p</button>
+        <button type="button" class="quality-btn focusable" data-quality="1080p">1080p HD</button>
+        <button type="button" class="quality-btn focusable" data-quality="auto">Auto</button>
+      </div>
+
+      <div class="feed-row" id="yt-feed-bar">
+        <button type="button" class="feed-btn focusable" data-feed="home">For You</button>
+        <button type="button" class="feed-btn focusable" data-feed="subscriptions">Subscriptions</button>
+        <button type="button" class="feed-btn focusable" data-feed="watch_later">Watch Later</button>
+        <button type="button" class="feed-btn focusable" data-feed="history">History</button>
+        <button type="button" class="feed-btn focusable" data-feed="liked">Liked</button>
+        <button type="button" class="feed-btn selected focusable" data-feed="trending">Trending</button>
+        <button type="button" class="feed-btn focusable" data-feed="live_now">Live Now</button>
+      </div>
+
+      <table class="form-table">
+        <tr>
+          <td class="form-label">Search YouTube</td>
+          <td><input id="yt-search-input" type="text" class="tv-input focusable" placeholder="Search any video or live stream..."></td>
+        </tr>
+      </table>
+      <div>
+        <button type="button" id="btn-yt-search-all" class="btn btn-success focusable">Search Videos</button>
+        <button type="button" id="btn-yt-search-live" class="btn btn-danger focusable">Live Only</button>
+        <button type="button" id="btn-yt-refresh-feed" class="btn focusable">Refresh Feed</button>
+      </div>
+      <div id="yt-status" class="status-box">Loading YouTube feed from relay...</div>
+    </div>
+
+    <div class="section-title" id="yt-grid-title">YouTube Feed</div>
+    <div id="yt-video-grid" class="card-grid"></div>
+
+    <div class="section-title">Relay Settings &amp; Direct URL Playback</div>
+    <div class="panel-box">
+      <table class="form-table">
+        <tr>
+          <td class="form-label">Relay Server URL</td>
+          <td><input id="yt-relay-url" type="text" class="tv-input focusable" placeholder="http://10.55.83.215:8767"></td>
+        </tr>
+        <tr>
+          <td class="form-label">YouTube URL / ID</td>
+          <td><input id="yt-url-input" type="text" class="tv-input focusable" placeholder="https://www.youtube.com/watch?v=... or live/..."></td>
+        </tr>
+        <tr>
+          <td class="form-label">Direct HLS / MP4</td>
+          <td><input id="direct-hls-input" type="text" class="tv-input focusable" placeholder="https://manifest.googlevideo.com/...m3u8"></td>
+        </tr>
+      </table>
+      <div>
+        <button type="button" id="btn-yt-resolve" class="btn btn-success focusable">Play YouTube URL</button>
+        <button type="button" id="btn-play-direct" class="btn focusable">Play Direct Stream</button>
+        <button type="button" id="btn-yt-save-relay" class="btn focusable">Save Relay URL</button>
+        <button type="button" id="btn-yt-ping" class="btn focusable">Test Relay Ping</button>
+      </div>
+      <div id="direct-status" class="status-box">Tip: Add local youtube_cookies.txt in your TV OS folder to unlock For You, Subscriptions, Watch Later, History, and Liked feeds.</div>
+    </div>
+  </div>
+
+  <!-- TAB: TESTS & SAMPLES -->
+  <div id="tab-home" class="tab-panel">
     <div class="section-title">Quick Play &amp; Hardware Tests</div>
     <div class="helper-text">Use Up/Down/Left/Right on your remote and press OK to launch full-screen native playback.</div>
     <div id="home-test-grid" class="card-grid"></div>
 
-    <div class="section-title">Featured Starter Streams (HLS)</div>
-    <div class="helper-text">Public test &amp; starter channels. Add your own live .m3u8 or .mp4 streams in the My Streams tab.</div>
+    <div class="section-title">Featured Sample Videos (MP4)</div>
+    <div class="helper-text">Public open-movie sample streams over Google Cloud HTTPS.</div>
     <div id="home-featured-grid" class="card-grid"></div>
   </div>
 
@@ -64,71 +134,6 @@
 
     <div class="section-title">Saved Streams</div>
     <div id="custom-streams-grid" class="card-grid"></div>
-  </div>
-
-  <!-- TAB: YOUTUBE LIVE -->
-  <div id="tab-youtube" class="tab-panel">
-    <div class="section-title">Search YouTube &amp; Data-Saver Quality Lock</div>
-    <div class="panel-box">
-      <div id="phone-remote-hint" class="remote-hint">
-        Phone Remote (no typing on TV!): open <strong id="phone-remote-url">http://10.55.83.215:8767/remote</strong> on your phone browser to search &amp; send videos.
-      </div>
-      <div class="quality-row" id="yt-quality-bar">
-        <span class="quality-label">Quality Lock:</span>
-        <button type="button" class="quality-btn focusable" data-quality="360p">360p</button>
-        <button type="button" class="quality-btn selected focusable" data-quality="480p">480p</button>
-        <button type="button" class="quality-btn focusable" data-quality="720p">720p</button>
-        <button type="button" class="quality-btn focusable" data-quality="1080p">1080p HD</button>
-        <button type="button" class="quality-btn focusable" data-quality="auto">Auto</button>
-      </div>
-      <table class="form-table">
-        <tr>
-          <td class="form-label">Relay Server URL</td>
-          <td><input id="yt-relay-url" type="text" class="tv-input focusable" placeholder="http://10.55.83.215:8767"></td>
-        </tr>
-        <tr>
-          <td class="form-label">Search YouTube</td>
-          <td><input id="yt-search-input" type="text" class="tv-input focusable" placeholder="Type keywords to search YouTube..."></td>
-        </tr>
-      </table>
-      <div>
-        <button type="button" id="btn-yt-search-live" class="btn btn-danger focusable">Search Live Only</button>
-        <button type="button" id="btn-yt-search-all" class="btn focusable">Search YouTube</button>
-        <button type="button" id="btn-yt-save-relay" class="btn focusable">Save Relay URL</button>
-        <button type="button" id="btn-yt-ping" class="btn focusable">Test Relay Ping</button>
-      </div>
-      <div id="yt-status" class="status-box">Pick a quality lock (default 480p saves data bundles), then search or use your Phone Remote.</div>
-    </div>
-
-    <div class="section-title">YouTube Search Results</div>
-    <div id="yt-search-results" class="card-grid"></div>
-
-    <div class="section-title">YouTube URL / Video ID (Optional)</div>
-    <div class="panel-box">
-      <table class="form-table">
-        <tr>
-          <td class="form-label">YouTube URL / ID</td>
-          <td><input id="yt-url-input" type="text" class="tv-input focusable" placeholder="https://www.youtube.com/live/..."></td>
-        </tr>
-      </table>
-      <div>
-        <button type="button" id="btn-yt-resolve" class="btn btn-success focusable">Resolve &amp; Play on TV</button>
-      </div>
-    </div>
-
-    <div class="section-title">Direct HLS (.m3u8) / MP4 Paste Box</div>
-    <div class="panel-box">
-      <table class="form-table">
-        <tr>
-          <td class="form-label">Direct Stream URL</td>
-          <td><input id="direct-hls-input" type="text" class="tv-input focusable" placeholder="https://manifest.googlevideo.com/...m3u8"></td>
-        </tr>
-      </table>
-      <div>
-        <button type="button" id="btn-play-direct" class="btn btn-success focusable">Play Direct Stream</button>
-      </div>
-      <div id="direct-status" class="status-box">Plays any direct .m3u8 or .mp4 stream immediately without needing a relay.</div>
-    </div>
   </div>
 
   <!-- TAB: TV INSTALL -->

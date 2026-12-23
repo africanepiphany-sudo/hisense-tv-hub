@@ -35,23 +35,31 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding-bottom: 12px;
+    gap: 8px;
+    padding-bottom: 10px;
     border-bottom: 1px solid var(--border);
-    margin-bottom: 14px;
+    margin-bottom: 12px;
   }
   header h1 {
     margin: 0;
-    font-size: 20px;
+    font-size: 19px;
     color: var(--accent);
   }
+  .pills {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
   .status-pill {
-    font-size: 12px;
-    padding: 4px 10px;
+    font-size: 11px;
+    padding: 3px 9px;
     border-radius: 999px;
     background: #1c2c44;
     border: 1px solid var(--border);
     color: #cfe1f5;
-    max-width: 55%;
+    max-width: 210px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -61,6 +69,11 @@
     border-color: #3db37a;
     color: #caffdf;
   }
+  .status-pill.guest {
+    background: #2c2a1b;
+    border-color: #968134;
+    color: #ffe89a;
+  }
   .card {
     background: var(--card);
     border: 1px solid var(--border);
@@ -69,12 +82,33 @@
     margin-bottom: 14px;
   }
   .section-label {
-    font-size: 13px;
+    font-size: 12px;
     text-transform: uppercase;
     letter-spacing: 0.05em;
     color: var(--gold);
     margin: 0 0 8px 0;
     font-weight: 700;
+  }
+  .feed-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .feed-pill {
+    border: 1px solid #355078;
+    background: #101926;
+    color: #d6e6f8;
+    padding: 6px 11px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .feed-pill.active {
+    background: #265694;
+    border-color: var(--accent);
+    color: #fff;
   }
   .row {
     display: flex;
@@ -110,7 +144,7 @@
     align-items: center;
     gap: 8px;
     margin-top: 8px;
-    font-size: 14px;
+    font-size: 13px;
     color: var(--muted);
   }
   .msg {
@@ -232,27 +266,40 @@
 <div class="wrap">
   <header>
     <h1>TV Phone Remote</h1>
-    <div id="tv-status-pill" class="status-pill">TV: Idle</div>
+    <div class="pills">
+      <div id="auth-pill" class="status-pill guest">Guest Mode</div>
+      <div id="tv-status-pill" class="status-pill">TV: Idle</div>
+    </div>
   </header>
 
   <div class="card">
-    <div class="section-label">Search YouTube</div>
+    <div class="section-label">YouTube Feed &amp; Search</div>
+    <div id="feed-pills" class="feed-pills">
+      <button type="button" class="feed-pill" data-feed="home">For You</button>
+      <button type="button" class="feed-pill" data-feed="subscriptions">Subscriptions</button>
+      <button type="button" class="feed-pill" data-feed="watch_later">Watch Later</button>
+      <button type="button" class="feed-pill" data-feed="history">History</button>
+      <button type="button" class="feed-pill" data-feed="liked">Liked</button>
+      <button type="button" class="feed-pill active" data-feed="trending">Trending</button>
+      <button type="button" class="feed-pill" data-feed="live_now">Live Now</button>
+    </div>
+
     <div class="row">
-      <input id="search-input" type="text" placeholder="Search live stream or video...">
+      <input id="search-input" type="text" placeholder="Search any YouTube video or live stream...">
       <button id="btn-search" type="button">Search</button>
     </div>
     <label class="check-row">
-      <input id="live-only" type="checkbox" checked>
+      <input id="live-only" type="checkbox">
       Live streams only
     </label>
-    <div id="search-msg" class="msg">Select a video below to choose 360p / 480p / 720p / 1080p before sending to your TV.</div>
+    <div id="search-msg" class="msg">Tap a feed above or search any live/non-live YouTube video.</div>
     <div id="results-list" class="results"></div>
   </div>
 
   <div class="card">
     <div class="section-label">Direct YouTube URL / Video ID</div>
     <div class="row">
-      <input id="url-input" type="text" placeholder="https://www.youtube.com/live/...">
+      <input id="url-input" type="text" placeholder="https://www.youtube.com/watch?v=... or live/...">
       <button id="btn-load-url" type="button" class="secondary">Load</button>
     </div>
   </div>
@@ -299,6 +346,76 @@
     el.className = "msg" + (cls ? " " + cls : "");
   }
 
+  function setActiveFeedPill(feed) {
+    var pills = document.querySelectorAll(".feed-pill");
+    for (var i = 0; i < pills.length; i++) {
+      pills[i].className = "feed-pill" + (pills[i].getAttribute("data-feed") === feed ? " active" : "");
+    }
+  }
+
+  function renderVideoList(items, okMsg) {
+    var list = $("results-list");
+    list.innerHTML = "";
+    if (!items || items.length === 0) {
+      setMsg("search-msg", "No videos found.", "");
+      return;
+    }
+    setMsg("search-msg", okMsg || ("Loaded " + items.length + " video(s). Tap one to pick quality."), "ok");
+    items.forEach(function (item) {
+      var div = document.createElement("div");
+      div.className = "res-item";
+      var liveBadge = item.is_live ? '<span class="badge-live">LIVE</span>' : "";
+      var sub = (item.channel || "YouTube") + (item.duration_text && !item.is_live ? " • " + item.duration_text : "");
+      div.innerHTML =
+        '<img src="' + (item.thumbnail || "") + '" alt="">' +
+        '<div class="res-meta">' +
+          '<div class="res-title">' + liveBadge + item.title + '</div>' +
+          '<div class="res-sub">' + sub + '</div>' +
+        '</div>';
+      div.onclick = function () {
+        loadAndResolve(item.url || item.video_id);
+      };
+      list.appendChild(div);
+    });
+  }
+
+  function loadFeed(feedType) {
+    setActiveFeedPill(feedType);
+    setMsg("search-msg", "Loading " + feedType.replace("_", " ") + " feed...", "");
+    $("results-list").innerHTML = "";
+    fetch("/api/feed?limit=15&type=" + encodeURIComponent(feedType))
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (!data || !data.ok) {
+          setMsg("search-msg", (data && data.error) || "Could not load feed.", "err");
+          return;
+        }
+        renderVideoList(data.results || [], "Loaded " + (data.results || []).length + " video(s) from " + feedType.replace("_", " ") + ".");
+      })
+      .catch(function (err) {
+        setMsg("search-msg", "Network error: " + err, "err");
+      });
+  }
+
+  function pollAuth() {
+    fetch("/api/ping")
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        var auth = data && data.auth ? data.auth : {};
+        var pill = $("auth-pill");
+        if (auth.signed_in) {
+          pill.textContent = "Signed In";
+          pill.className = "status-pill playing";
+          loadFeed("home");
+        } else {
+          pill.textContent = "Guest Mode";
+          pill.className = "status-pill guest";
+          loadFeed("trending");
+        }
+      })
+      .catch(function () {});
+  }
+
   function pollStatus() {
     fetch("/api/tv-command?since=999999")
       .then(function (r) { return r.json(); })
@@ -326,8 +443,13 @@
   function renderQualityPanel(resolved) {
     currentVideo = resolved;
     $("quality-panel").className = "card";
-    $("sel-title").textContent = (resolved.is_live ? "[LIVE] " : "") + (resolved.title || resolved.video_id);
-    $("sel-meta").textContent = "Source: " + (resolved.source || "yt_dlp") + " | Channel: " + (resolved.channel || "n/a");
+    var prefix = resolved.is_live ? "[LIVE] " : "";
+    var dur = (!resolved.is_live && resolved.duration_text) ? " (" + resolved.duration_text + ")" : "";
+    $("sel-title").textContent = prefix + (resolved.title || resolved.video_id) + dur;
+    $("sel-meta").textContent =
+      "Type: " + (resolved.is_live ? "Live Stream" : "Non-Live Video (VOD)") +
+      " | Channel: " + (resolved.channel || "n/a") +
+      " | Source: " + (resolved.source || "yt_dlp");
 
     var grid = $("quality-grid");
     grid.innerHTML = "";
@@ -356,9 +478,13 @@
         btn.type = "button";
         btn.className = "q-chip" + (k === selectedTier ? " selected" : "");
         var tag = k === "480p" ? " (Balanced)" : (k === "360p" ? " (Saver)" : (k === "1080p" ? " (HD)" : ""));
+        var dataText = "~" + info.est_mb_per_hour + " MB/hr";
+        if (info.est_total_mb) {
+          dataText = "~" + info.est_total_mb + " MB total (" + info.est_mb_per_hour + " MB/hr)";
+        }
         btn.innerHTML =
           "<strong>" + k + tag + "</strong>" +
-          "<span>~" + info.est_mb_per_hour + " MB/hr | " + info.protocol.toUpperCase() + "</span>";
+          "<span>" + dataText + " | " + info.protocol.toUpperCase() + "</span>";
         btn.onclick = function () {
           selectedTier = k;
           var chips = grid.querySelectorAll(".q-chip");
@@ -373,11 +499,10 @@
   }
 
   function loadAndResolve(urlOrId) {
-    setMsg("send-msg", "Resolving H.264/HLS qualities...", "");
+    setMsg("send-msg", "Resolving H.264/HLS/MP4 qualities...", "");
     $("quality-panel").className = "card";
-    $("sel-title").textContent = "Resolving stream...";
+    $("sel-title").textContent = "Resolving video...";
     $("sel-meta").textContent = urlOrId;
-    $("quality-panel").classList.remove("hidden");
     $("quality-grid").innerHTML = "";
 
     fetch("/api/resolve?quality=480p&url=" + encodeURIComponent(urlOrId))
@@ -385,7 +510,7 @@
       .then(function (data) {
         if (!data || !data.ok) {
           setMsg("send-msg", "Resolve failed: " + ((data && data.error) || "Unknown error"), "err");
-          $("sel-title").textContent = "Could not load stream";
+          $("sel-title").textContent = "Could not load video";
           return;
         }
         renderQualityPanel(data);
@@ -402,7 +527,8 @@
       url: (q && q.url) || currentVideo.selected_url || currentVideo.hls_url || currentVideo.mp4_url,
       quality: (q && q.label) || currentVideo.selected_quality || selectedTier,
       est_mb_per_hour: (q && q.est_mb_per_hour) || currentVideo.selected_mb_per_hour || null,
-      title: currentVideo.title || currentVideo.video_id || "YouTube Stream",
+      est_total_mb: (q && q.est_total_mb) || currentVideo.selected_total_mb || null,
+      title: currentVideo.title || currentVideo.video_id || "YouTube Video",
       video_id: currentVideo.video_id
     };
   }
@@ -424,32 +550,18 @@
           setMsg("search-msg", "Search error: " + ((data && data.error) || "failed"), "err");
           return;
         }
-        var items = data.results || [];
-        if (items.length === 0) {
-          setMsg("search-msg", "No videos found. Try unchecking 'Live streams only'.", "");
-          return;
-        }
-        setMsg("search-msg", "Found " + items.length + " result(s). Tap one to pick quality.", "ok");
-        items.forEach(function (item) {
-          var div = document.createElement("div");
-          div.className = "res-item";
-          var liveBadge = item.is_live ? '<span class="badge-live">LIVE</span>' : "";
-          var sub = (item.channel || "YouTube") + (item.duration_text && !item.is_live ? " • " + item.duration_text : "");
-          div.innerHTML =
-            '<img src="' + (item.thumbnail || "") + '" alt="">' +
-            '<div class="res-meta">' +
-              '<div class="res-title">' + liveBadge + item.title + '</div>' +
-              '<div class="res-sub">' + sub + '</div>' +
-            '</div>';
-          div.onclick = function () {
-            loadAndResolve(item.url || item.video_id);
-          };
-          $("results-list").appendChild(div);
-        });
+        renderVideoList(data.results || [], "Found " + (data.results || []).length + " result(s). Tap one to pick quality.");
       })
       .catch(function (err) {
         setMsg("search-msg", "Network error: " + err, "err");
       });
+  }
+
+  var feedPills = document.querySelectorAll(".feed-pill");
+  for (var i = 0; i < feedPills.length; i++) {
+    (function (pill) {
+      pill.onclick = function () { loadFeed(pill.getAttribute("data-feed")); };
+    })(feedPills[i]);
   }
 
   $("btn-search").onclick = doSearch;
@@ -526,6 +638,7 @@
   $("cmd-fwd").onclick = function () { sendCommand({ action: "seek", delta: 15 }); };
   $("cmd-stop").onclick = function () { sendCommand({ action: "stop" }); };
 
+  pollAuth();
   pollStatus();
   setInterval(pollStatus, 4000);
 })();
